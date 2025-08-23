@@ -1,0 +1,70 @@
+# Name of the workflow
+name: Deploy to GitHub Pages
+
+# Controls when the workflow will run
+on:
+  # Triggers the workflow on push events to the main branch
+  push:
+    branches:
+      - main
+
+# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+jobs:
+  # The "build" job
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Step 1: Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 2: Sets up a specific version of Node.js
+      - name: Use Node.js 16
+        uses: actions/setup-node@v4
+        with:
+          node-version: "16" # Adjust this to your project's Node.js version
+
+      # Step 3: Caches node_modules to speed up future builds
+      - name: Cache NPM dependencies
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-npm-cache-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-cache-
+
+      # Step 4: Installs project dependencies
+      - name: Install Dependencies
+        run: npm install
+
+      # Step 5: Builds the static site
+      - name: Build static site
+        run: npm run build # Or your specific build command
+
+      # Step 6: Uploads the build artifact for the deploy job
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./public # Adjust this to the folder your site builds to
+
+  # The "deploy" job
+  deploy:
+    # Depends on the "build" job completing successfully
+    needs: build
+
+    # Grants permissions for the deploy job to write to GitHub Pages
+    permissions:
+      pages: write
+      id-token: write
+
+    # Specifies the deployment environment
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    runs-on: ubuntu-latest
+    steps:
+      # Step 1: Deploys the uploaded artifact to GitHub Pages
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
